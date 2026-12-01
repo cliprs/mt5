@@ -14,13 +14,13 @@ export interface InboxDeal {
   swap: number;
   profit: number;
   hidden: boolean;
+  imported_at: string | null;
 }
 
-export const fetchPendingInbox = async (): Promise<InboxDeal[]> => {
+export const fetchInbox = async (): Promise<InboxDeal[]> => {
   const { data, error } = await supabase
     .from('mt5_inbox')
-    .select('ticket,symbol,type,volume,open_time,close_time,open_price,close_price,commission,swap,profit,hidden')
-    .is('imported_at', null)
+    .select('ticket,symbol,type,volume,open_time,close_time,open_price,close_price,commission,swap,profit,hidden,imported_at')
     .order('close_time', { ascending: false })
     .limit(1000);
   if (error) throw error;

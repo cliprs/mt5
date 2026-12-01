@@ -2,13 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { IoRefresh, IoEyeOffOutline, IoEyeOutline } from 'react-icons/io5';
 import { useAccounts, COMMISSION_PER_LOT } from '../context/AccountsContext';
 import { HistoryDeal } from '../data/transactions';
-import { InboxDeal, fetchPendingInbox, markInboxImported, setInboxHidden } from '../lib/mt5Inbox';
+import { InboxDeal, fetchInbox, markInboxImported, setInboxHidden } from '../lib/mt5Inbox';
 import { getDisplaySymbol } from '../utils/symbol';
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
 const sanitizeLot = (v: string) => v.replace(',', '.').replace(/[^0-9.]/g, '');
 const formatMoney = (v: number) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const formatPrice = (v: number) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 5, useGrouping: false });
+const moneyColor = (v: number) => (v >= 0 ? 'text-mt5-blue' : 'text-mt5-red');
+const formatPrice =(v: number) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 5, useGrouping: false });
 
 // Gerçek işlemi bizim lotumuza göre ölçekler: kâr/zarar ve swap lot oranında, komisyon bizim kuralla.
 const toHistoryDeal = (d: InboxDeal, lot: number): HistoryDeal => {
@@ -46,7 +47,7 @@ const Mt5ImportSheet: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
   const load = async () => {
     setIsLoading(true);
     try {
-      setDeals(await fetchPendingInbox());
+      setDeals(await fetchInbox());
     } catch (e) {
       setMessage('Hata: İşlemler yüklenemedi.');
     }
@@ -75,7 +76,9 @@ const Mt5ImportSheet: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
   }, [visible]);
 
   const lotFor = (ticket: string) => Number(lots[ticket] || defaultLot);
-  const isSelectable = (d: InboxDeal) => !existingIds.has(d.ticket);
+  // Daha önce aktarılmış ya da hedef hesapta zaten olan işlemler soluk gösterilir ve seçilemez
+  const isDone = (d: InboxDeal) => Boolean(d.imported_at) || existingIds.has(d.ticket);
+  const isSelectable = (d: InboxDeal) => !isDone(d);
   const chosen = visible.filter((d) => selected.has(d.ticket));
   const missingLot = chosen.some((d) => !(lotFor(d.ticket) > 0));
   const totalNet = missingLot ? 0 : chosen.reduce((sum, d) => sum + netOf(toHistoryDeal(d, lotFor(d.ticket))), 0);
@@ -100,7 +103,8 @@ const Mt5ImportSheet: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
       const tickets = chosen.map((d) => d.ticket);
       const added = await importTrades(selectedAccount.id, chosen.map((d) => toHistoryDeal(d, lotFor(d.ticket))));
       await markInboxImported(tickets, selectedAccount.id);
-      setDeals((prev) => prev.filter((d) => !tickets.includes(d.ticket)));
+      const now = new Date().toISOString();
+      setDeals((prev) => prev.map((d) => (tickets.includes(d.ticket) ? { ...d, imported_at: now } : d)));
       setSelected(new Set());
       const skipped = tickets.length - added.length;
       setMessage(`${added.length} işlem aktarıldı.${skipped > 0 ? ` ${skipped} işlem zaten vardı.` : ''}`);
@@ -212,18 +216,18 @@ const Mt5ImportSheet: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
                   <span className="text-[11px] text-gray-400">{items.length} işlem</span>
                 </div>
                 {items.map((d) => {
-                  const exists = existingIds.has(d.ticket);
+                  const done = isDone(d);
                   const isChecked = selected.has(d.ticket);
                   const lot = lotFor(d.ticket);
                   const net = lot > 0 ? netOf(toHistoryDeal(d, lot)) : null;
                   const symbol = getDisplaySymbol(d.symbol === 'GOLD' ? 'XAUUSD' : d.symbol, selectedAccount);
                   return (
-                    <div key={d.ticket} className={`flex items-center gap-3 px-5 py-2.5 border-b border-gray-50 ${exists ? 'opacity-50' : ''}`}>
+                    <div key={d.ticket} className={`flex items-center gap-3 px-5 py-2.5 border-b border-gray-50 ${done ? 'opacity-40 grayscale bg-gray-50' : ''}`}>
                       <div
-                        className="flex items-center gap-3 flex-1 min-w-0 cursor-pointer"
-                        onClick={() => !exists && setChecked([d.ticket], !isChecked)}
+                        className={`flex items-center gap-3 flex-1 min-w-0 ${done ? '' : 'cursor-pointer'}`}
+                        onClick={() => !done && setChecked([d.ticket], !isChecked)}
                       >
-                        <input type="checkbox" className="w-4 h-4 accent-blue-600 shrink-0" checked={isChecked} disabled={exists} readOnly />
+                        <input type="checkbox" className="w-4 h-4 accent-blue-600 shrink-0" checked={isChecked} disabled={done} readOnly />
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 text-[13px] font-bold">
                             <span className="text-black">{symbol},</span>
@@ -237,12 +241,12 @@ const Mt5ImportSheet: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
                             {d.open_time} → {d.close_time.slice(0, 10) === d.open_time.slice(0, 10) ? d.close_time.slice(11) : d.close_time}
                           </div>
                           <div className="text-[10px] text-gray-400">
-                            Gerçek: {d.volume} lot, {formatMoney(d.profit)} $
+                            Gerçek: {d.volume} lot, <span className={`font-semibold ${moneyColor(d.profit)}`}>{formatMoney(d.profit)}</span> $
                           </div>
                         </div>
                       </div>
-                      {exists ? (
-                        <span className="text-[10px] font-bold text-gray-500 bg-gray-100 rounded-full px-2 py-1 shrink-0">Zaten var</span>
+                      {done ? (
+                        <span className="text-[10px] font-bold text-gray-500 bg-gray-200 rounded-full px-2 py-1 shrink-0">Aktarıldı</span>
                       ) : (
                         <div className="flex flex-col items-end gap-1 shrink-0">
                           <input
@@ -253,7 +257,9 @@ const Mt5ImportSheet: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
                             inputMode="decimal"
                           />
                           {net !== null ? (
-                            <span className={`text-[13px] font-bold ${net >= 0 ? 'text-mt5-blue' : 'text-mt5-red'}`}>{formatMoney(net)} $</span>
+                            <span className="text-[13px] font-bold text-gray-500">
+                              <span className={moneyColor(net)}>{formatMoney(net)}</span> $
+                            </span>
                           ) : (
                             <span className="text-[10px] text-gray-400">lot girin</span>
                           )}
@@ -275,7 +281,7 @@ const Mt5ImportSheet: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
                 <span className="text-red-600 font-bold">Seçilenlerin lotunu girin</span>
               ) : (
                 <span className="font-bold">
-                  Net: <span className={totalNet >= 0 ? 'text-mt5-blue' : 'text-mt5-red'}>{formatMoney(totalNet)} $</span>
+                  Net: <span className={moneyColor(totalNet)}>{formatMoney(totalNet)}</span> $
                 </span>
               )
             )}
