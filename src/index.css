@@ -2,6 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+/* iOS Safari tarih kutularını kapsayıcısından geniş çizip yatay kaymaya sebep oluyor */
+input[type="date"] {
+  min-width: 0;
+  max-width: 100%;
+}
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+}
+
 @layer utilities {
   .filter-mt5-blue {
     filter: invert(22%) sepia(84%) saturate(2714%) hue-rotate(204deg) brightness(93%) contrast(106%);

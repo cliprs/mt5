@@ -282,7 +282,7 @@ const AccountManager: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
           <div><h2 className="text-lg font-bold text-black">Yönetim Paneli</h2><p className="text-[11px] text-gray-500 uppercase tracking-wider font-semibold">Bulut Senkronizasyonu Aktif</p></div>
           <button onClick={onClose} className="w-8 h-8 flex items-center justify-center bg-gray-200 rounded-full text-gray-600 hover:bg-gray-300 transition-colors">✕</button>
         </div>
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-6 space-y-6">
           <div className="grid md:grid-cols-2 gap-6">
             <div className="space-y-6">
               <div className="space-y-2">

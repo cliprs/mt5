@@ -8,6 +8,7 @@ import { getDisplaySymbol } from '../utils/symbol';
 const round2 = (v: number) => Math.round(v * 100) / 100;
 const sanitizeLot = (v: string) => v.replace(',', '.').replace(/[^0-9.]/g, '');
 const formatMoney = (v: number) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const formatPrice = (v: number) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 5, useGrouping: false });
 
 // Gerçek işlemi bizim lotumuza göre ölçekler: kâr/zarar ve swap lot oranında, komisyon bizim kuralla.
 const toHistoryDeal = (d: InboxDeal, lot: number): HistoryDeal => {
@@ -187,7 +188,7 @@ const Mt5ImportSheet: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y">
           {isLoading && deals.length === 0 && <p className="text-center text-[13px] text-gray-400 py-10">Yükleniyor...</p>}
           {!isLoading && visible.length === 0 && (
             <p className="text-center text-[13px] text-gray-400 py-10">
@@ -230,10 +231,13 @@ const Mt5ImportSheet: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
                             <span className="text-[11px] text-gray-400 font-medium">#{d.ticket}</span>
                           </div>
                           <div className="text-[11px] text-gray-500">
-                            {d.open_price} → {d.close_price} · {d.open_time.slice(11, 16)}–{d.close_time.slice(11, 16)}
+                            {formatPrice(d.open_price)} → {formatPrice(d.close_price)}
+                          </div>
+                          <div className="text-[11px] text-gray-500">
+                            {d.open_time} → {d.close_time.slice(0, 10) === d.open_time.slice(0, 10) ? d.close_time.slice(11) : d.close_time}
                           </div>
                           <div className="text-[10px] text-gray-400">
-                            Gerçek: {d.volume} lot, {formatMoney(d.profit)}
+                            Gerçek: {d.volume} lot, {formatMoney(d.profit)} $
                           </div>
                         </div>
                       </div>
@@ -248,8 +252,10 @@ const Mt5ImportSheet: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
                             placeholder={defaultLot || 'lot'}
                             inputMode="decimal"
                           />
-                          {isChecked && net !== null && (
-                            <span className={`text-[11px] font-bold ${net >= 0 ? 'text-mt5-blue' : 'text-mt5-red'}`}>{formatMoney(net)}</span>
+                          {net !== null ? (
+                            <span className={`text-[13px] font-bold ${net >= 0 ? 'text-mt5-blue' : 'text-mt5-red'}`}>{formatMoney(net)} $</span>
+                          ) : (
+                            <span className="text-[10px] text-gray-400">lot girin</span>
                           )}
                         </div>
                       )}
@@ -269,7 +275,7 @@ const Mt5ImportSheet: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
                 <span className="text-red-600 font-bold">Seçilenlerin lotunu girin</span>
               ) : (
                 <span className="font-bold">
-                  Net: <span className={totalNet >= 0 ? 'text-mt5-blue' : 'text-mt5-red'}>{formatMoney(totalNet)}</span>
+                  Net: <span className={totalNet >= 0 ? 'text-mt5-blue' : 'text-mt5-red'}>{formatMoney(totalNet)} $</span>
                 </span>
               )
             )}
