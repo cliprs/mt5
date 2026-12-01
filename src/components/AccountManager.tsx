@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useAccounts, COMMISSION_PER_LOT } from '../context/AccountsContext';
 import { IoTrashOutline, IoChevronDown } from 'react-icons/io5';
 import { PRESET_LOGOS, getAccountLogo, resizeImageToDataUrl } from '../utils/logo';
+import Mt5ImportSheet from './Mt5ImportSheet';
 
 const joinDateTime = (parts: { date: string; h: string; m: string; s: string }) => {
   if (!parts.date) return '';
@@ -76,6 +77,7 @@ const AccountManager: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
   const [editForm, setEditForm] = useState(createEditFormState);
   const [editLoadedDeal, setEditLoadedDeal] = useState<{ symbol: string; type: string } | null>(null);
   const [editCloseTimeTouched, setEditCloseTimeTouched] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
 
   const tradeDateInvalid = isCloseBeforeOpen(tradeForm);
   const editDateInvalid = isCloseBeforeOpen(editForm);
@@ -324,6 +326,14 @@ const AccountManager: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
                   </div>
                 )}
               </div>
+              <button
+                type="button"
+                onClick={() => setIsImportOpen(true)}
+                disabled={!selectedAccount}
+                className="w-full py-3.5 rounded-2xl text-[13px] font-black bg-emerald-600 text-white shadow-md"
+              >
+                MT5'TEN İŞLEM AKTAR
+              </button>
               <div className="bg-blue-50 rounded-2xl p-4 border border-blue-100 space-y-2">
                 <h3 className="text-[12px] font-bold text-blue-800 uppercase tracking-tight">Yeni Hesap Ekle</h3>
                 <form onSubmit={handleAddAccount} className="space-y-2">
@@ -503,6 +513,7 @@ const AccountManager: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
         </div>
         {statusMessage && <div className="bg-blue-600 text-white px-6 py-2 text-center text-[12px] font-bold animate-pulse shrink-0">{statusMessage}</div>}
       </div>
+      <Mt5ImportSheet isOpen={isOpen && isImportOpen} onClose={() => setIsImportOpen(false)} />
     </>
   );
 };

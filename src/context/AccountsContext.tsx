@@ -38,6 +38,7 @@ interface AccountsContextValue {
   ) => Promise<boolean>;
   updateAccountDetails: (accountId: string, payload: { name?: string; accountNo?: string; server?: string; logo?: string }) => Promise<void>;
   addAccount: (payload: { name: string; accountNo: string; server: string; broker?: string }) => Promise<string>;
+  importTrades: (accountId: string, deals: HistoryDeal[]) => Promise<string[]>;
   setAccounts: React.Dispatch<React.SetStateAction<AccountProfile[]>>;
   isLoading: boolean;
 }
@@ -262,6 +263,21 @@ export const AccountsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return newId;
   };
 
+  // Hazır işlemleri (MT5 aktarımı) ekler; hesapta zaten olan ticket'ları atlar. Eklenen id'leri döner.
+  const importTrades = async (accountId: string, deals: HistoryDeal[]): Promise<string[]> => {
+    let added: string[] = [];
+    await mutateAccounts((prev) =>
+      prev.map((acc) => {
+        if (acc.id !== accountId) return acc;
+        const existing = new Set(acc.history.map((d) => d.id));
+        const fresh = deals.filter((d) => !existing.has(d.id));
+        added = fresh.map((d) => d.id);
+        return { ...acc, history: sortDeals([...acc.history, ...fresh]) };
+      })
+    );
+    return added;
+  };
+
   const selectedAccount = useMemo(() => accounts.find(a => a.id === selectedAccountId) || null, [accounts, selectedAccountId]);
 
   const value: AccountsContextValue = {
@@ -274,6 +290,7 @@ export const AccountsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     updateTradeEntry,
     updateAccountDetails,
     addAccount,
+    importTrades,
     setAccounts,
     isLoading,
   };
